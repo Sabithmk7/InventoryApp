@@ -1,0 +1,234 @@
+@page "/purchases"
+@using InventoryManagement.Shared.Models.DTOs
+@using Microsoft.AspNetCore.Authorization
+@attribute [Authorize]
+
+<MudContainer MaxWidth="MaxWidth.False" Class="pa-4">
+    <MudTabs @ref="_tabs" @bind-ActivePanelIndex="_activeTabIndex" Elevation="2" Rounded="true" ApplyEffectsToContainer="true" PanelClass="pa-4" Color="Color.Primary" Outlined="true">
+        <MudTabPanel Text="New Purchase" Icon="@Icons.Material.Filled.AddShoppingCart">
+            <MudGrid>
+                <!-- TOP SECTION: PURCHASE ENTRY -->
+                <MudItem xs="12">
+                    <MudCard Elevation="0" Outlined="false">
+                        <MudCardContent Class="pa-1">
+                            <MudForm @ref="_form" @bind-IsValid="@_formIsValid">
+                                <MudGrid Spacing="1">
+                                    <!-- Header Information Tabs -->
+                                    <MudItem xs="12">
+                                        <MudTabs Elevation="0" Outlined="true" Rounded="true" ApplyEffectsToContainer="true" PanelClass="pa-0" Color="Color.Surface" SliderColor="Color.Primary" Class="rounded-lg">
+                                            <MudTabPanel Text="Main Information" Icon="@Icons.Material.Filled.Info">
+                                                <MudGrid Spacing="2">
+                                                    <MudItem xs="12" md="4">
+                                                        <MudTextField @bind-Value="Model.PurchaseNumber" Label="Purchase / Bill Number" 
+                                                                      Variant="Variant.Outlined" Margin="Margin.Dense" ReadOnly="true" Placeholder="Purchase No" />
+                                                    </MudItem>
+                                                    <MudItem xs="12" md="4">
+                                                        <MudDatePicker Label="Purchase Date" @bind-Date="Model.PurchaseDate" 
+                                                                       Variant="Variant.Outlined" Margin="Margin.Dense" Editable="true"
+                                                                       @ref="txtInvoiceDate" />
+                                                    </MudItem>
+                                                    <MudItem xs="12" md="4">
+                                                        <MudTextField @bind-Value="Model.SupplierName" Label="Supplier Name" Required="true" 
+                                                                      Variant="Variant.Outlined" Margin="Margin.Dense"
+                                                                      @ref="txtCustomer" />
+                                                    </MudItem>
+                                                </MudGrid>
+                                            </MudTabPanel>
+                                            <MudTabPanel Text="Additional Info" Icon="@Icons.Material.Filled.MoreHoriz">
+                                                <MudGrid Spacing="2" Class="align-center">
+                                                    <MudItem xs="12" md="3">
+                                                        <MudTextField @bind-Value="Model.AdditionalDiscountPercentage" Label="Addl. Disc %" 
+                                                                      Variant="Variant.Outlined" Margin="Margin.Dense" Type="InputType.Number" OnBlur="CalculateTotals" />
+                                                    </MudItem>
+                                                    <MudItem xs="12" md="3">
+                                                        <MudNumericField @bind-Value="Model.AdditionalDiscountAmount" Label="Addl. Disc Amt" 
+                                                                         Variant="Variant.Outlined" Margin="Margin.Dense" OnBlur="OnAdditionalDiscountAmountChanged" HideSpinButtons="true" />
+                                                    </MudItem>
+                                                    <MudItem xs="12" md="6">
+                                                        <MudRadioGroup @bind-Value="Model.TaxMode" T="string" Class="d-flex gap-4">
+                                                            <MudRadio Value="@("Exc Tax")" Color="Color.Primary" Dense="true">Exc Tax</MudRadio>
+                                                            <MudRadio Value="@("Inc Tax")" Color="Color.Secondary" Dense="true">Inc Tax</MudRadio>
+                                                            <MudRadio Value="@("Round Off")" Color="Color.Info" Dense="true">Round Off</MudRadio>
+                                                        </MudRadioGroup>
+                                                    </MudItem>
+                                                </MudGrid>
+                                            </MudTabPanel>
+                                        </MudTabs>
+                                    </MudItem>
+
+                                    <!-- Items Table -->
+                                    <MudItem xs="12">
+                                        <MudTable Items="Model.Items" Dense="true" Hover="true" Breakpoint="Breakpoint.Sm" 
+                                                  Elevation="0" Outlined="true" Class="mt-2 rounded-lg border-1"
+                                                  FixedHeader="true" Height="400px" FixedLayout="true">
+                                            <ColGroup>
+                                                <col style="width: 30%;" />
+                                                <col style="width: 10%;" />
+                                                <col style="width: 12%;" />
+                                                <col style="width: 8%;" />
+                                                <col style="width: 10%;" />
+                                                <col style="width: 8%;" />
+                                                <col style="width: 10%;" />
+                                                <col style="width: 12%;" />
+                                                <col style="width: 60px;" />
+                                            </ColGroup>
+                                            <HeaderContent>
+                                                <MudTh>Product / SKU</MudTh>
+                                                <MudTh Style="text-align: right;">Qty</MudTh>
+                                                <MudTh Style="text-align: right;">Rate</MudTh>
+                                                <MudTh Style="text-align: right;">Disc %</MudTh>
+                                                <MudTh Style="text-align: right;">Disc Amt</MudTh>
+                                                <MudTh Style="text-align: right;">Tax %</MudTh>
+                                                <MudTh Style="text-align: right;">Tax Amt</MudTh>
+                                                <MudTh Style="text-align: right;">Total</MudTh>
+                                                <MudTh></MudTh>
+                                            </HeaderContent>
+                                            <RowTemplate>
+                                                <MudTd DataLabel="Product">
+                                                    <MudTextField @bind-Value="context.ProductName" Placeholder="Search Product (Press Enter)..."
+                                                                  Variant="Variant.Outlined" Margin="Margin.Dense"
+                                                                  @ref="@(_productTextFields[context])"
+                                                                  @onkeydown="@(e => Keydown(e, context, 1))"
+                                                                  OnClick="@(() => OpenSearchDialogForRow(context, context.ProductName))"
+                                                                  Adornment="Adornment.End" AdornmentIcon="@Icons.Material.Filled.Search"
+                                                                  OnAdornmentClick="@(() => OpenSearchDialogForRow(context, context.ProductName))"
+                                                                  Immediate="true" SelectOnEntry="true" />
+                                                </MudTd>
+                                                <MudTd DataLabel="Qty">
+                                                    <MudNumericField @bind-Value="context.Quantity" Placeholder="0" 
+                                                                     Variant="Variant.Outlined" Margin="Margin.Dense" 
+                                                                     OnBlur="@(() => CalculateItemTotal(context))" Class="text-right" FullWidth="true" HideSpinButtons="true"
+                                                                     @ref="@(_qtyFields[context])" SelectOnEntry="true"
+                                                                     @onkeydown="@(e => Keydown(e, context, 2))" />
+                                                </MudTd>
+                                                <MudTd DataLabel="Rate">
+                                                    <MudNumericField @bind-Value="context.Rate" Placeholder="0.00" 
+                                                                     Variant="Variant.Outlined" Margin="Margin.Dense" 
+                                                                     OnBlur="@(() => CalculateItemTotal(context))" Class="text-right" FullWidth="true" HideSpinButtons="true"
+                                                                     @ref="@(_rateFields[context])" SelectOnEntry="true"
+                                                                     @onkeydown="@(e => Keydown(e, context, 3))" />
+                                                </MudTd>
+                                                <MudTd DataLabel="Disc %">
+                                                    <MudNumericField @bind-Value="context.DiscountPercentage" Placeholder="0" 
+                                                                     Variant="Variant.Outlined" Margin="Margin.Dense" 
+                                                                     OnBlur="@(() => CalculateItemTotal(context))" Class="text-right" FullWidth="true" HideSpinButtons="true" />
+                                                </MudTd>
+                                                <MudTd DataLabel="Disc Amt">
+                                                     <MudNumericField @bind-Value="context.DiscountAmount" Placeholder="0.00" 
+                                                                      Variant="Variant.Outlined" Margin="Margin.Dense" 
+                                                                      OnBlur="@(() => OnDiscountAmountChanged(context))" Class="text-right" FullWidth="true" HideSpinButtons="true" />
+                                                 </MudTd>
+                                                <MudTd DataLabel="Tax %">
+                                                    <MudNumericField @bind-Value="context.TaxPercentage" Placeholder="0" 
+                                                                     Variant="Variant.Outlined" Margin="Margin.Dense" 
+                                                                     OnBlur="@(() => CalculateItemTotal(context))" Class="text-right" FullWidth="true" HideSpinButtons="true" />
+                                                </MudTd>
+                                                <MudTd DataLabel="Tax Amt">
+                                                     <MudNumericField @bind-Value="context.TaxAmount" Placeholder="0.00" 
+                                                                      Variant="Variant.Outlined" Margin="Margin.Dense" 
+                                                                      OnBlur="@(() => OnTaxAmountChanged(context))" Class="text-right" FullWidth="true" HideSpinButtons="true" />
+                                                 </MudTd>
+                                                <MudTd DataLabel="Total" Style="text-align: right;">
+                                                    <MudText Typo="Typo.body2" Class="pt-1" Style="font-weight: 600;"><b>@context.Total.ToString("N2")</b></MudText>
+                                                </MudTd>
+                                                <MudTd>
+                                                    <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" Size="Size.Small" OnClick="@(() => RemoveItem(context))" />
+                                                </MudTd>
+                                            </RowTemplate>
+                                            <FooterContent>
+                                                <MudTFootRow Style="background-color: var(--mud-palette-background-grey);">
+                                                    <MudTd colspan="9">
+                                                        <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.AddCircle" OnClick="AddNewRow" Size="Size.Small">
+                                                            Add New Row
+                                                        </MudButton>
+                                                    </MudTd>
+                                                </MudTFootRow>
+                                            </FooterContent>
+                                        </MudTable>
+                                    </MudItem>
+
+                                    <!-- Summary Section -->
+                                    <MudItem xs="12" md="7"></MudItem>
+                                    <MudItem xs="12" md="5">
+                                        <MudPaper Class="pa-6 mt-4 rounded-lg" Elevation="0" Outlined="true" Style="background-color: var(--mud-palette-background-grey); border: 1px solid var(--mud-palette-divider);">
+                                            <div class="d-flex justify-space-between mb-3">
+                                                <MudText Typo="Typo.body1">Gross Amount:</MudText>
+                                                <MudText Typo="Typo.body1"><b>@Model.GrossAmount.ToString("N2")</b></MudText>
+                                            </div>
+                                            <div class="d-flex justify-space-between mb-3">
+                                                <MudText Typo="Typo.body1">Discount Amount:</MudText>
+                                                <MudText Typo="Typo.body1" Color="Color.Error">- @((Model.DiscountAmount + Model.AdditionalDiscountAmount).ToString("N2"))</MudText>
+                                            </div>
+                                            <div class="d-flex justify-space-between align-center mb-3">
+                                                <MudText Typo="Typo.body1">Total Tax:</MudText>
+                                                <MudText Typo="Typo.body1" Color="Color.Success">+ @Model.TaxAmount.ToString("N2")</MudText>
+                                            </div>
+                                            @if (Model.RoundOff != 0)
+                                            {
+                                                <div class="d-flex justify-space-between mb-3">
+                                                    <MudText Typo="Typo.body1">Round Off:</MudText>
+                                                    <MudText Typo="Typo.body1">@(Model.RoundOff > 0 ? "+" : "")@Model.RoundOff.ToString("N2")</MudText>
+                                                </div>
+                                            }
+                                            <MudDivider Class="my-4" />
+                                            <div class="d-flex justify-space-between align-center">
+                                                <MudText Typo="Typo.h5" Color="Color.Primary">Net Total:</MudText>
+                                                <MudText Typo="Typo.h5" Color="Color.Primary"><b>@Model.NetAmount.ToString("N2")</b></MudText>
+                                            </div>
+                                        </MudPaper>
+                                    </MudItem>
+                                </MudGrid>
+                            </MudForm>
+                        </MudCardContent>
+                        <MudCardActions Class="mt-4 px-0">
+                            <MudSpacer />
+                            <MudButton Variant="Variant.Outlined" OnClick="ResetForm" Class="mr-2">Clear Form</MudButton>
+                            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SavePurchase" Disabled="@(_isSaving || !Model.Items.Any())" StartIcon="@Icons.Material.Filled.Save" Size="Size.Large">
+                                @if (_isSaving)
+                                {
+                                    <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+                                }
+                                Save Purchase
+                            </MudButton>
+                        </MudCardActions>
+                    </MudCard>
+                </MudItem>
+            </MudGrid>
+        </MudTabPanel>
+
+        <MudTabPanel Text="Saved Purchases" Icon="@Icons.Material.Filled.History">
+            <MudTable T="PurchaseListDto" ServerData="@(new Func<TableState, CancellationToken, Task<TableData<PurchaseListDto>>>(ServerReload))"
+                      Dense="true" Hover="true" @ref="_table" Elevation="0" Outlined="true">
+                <ToolBarContent>
+                    <MudText Typo="Typo.h6">Purchase History</MudText>
+                    <MudSpacer />
+                    <div style="width: 300px;">
+                        <MudTextField T="string" Value="@_searchString" ValueChanged="@(s => OnSearch(s))" Immediate="true" 
+                                      Placeholder="Search purchases..." Adornment="Adornment.Start"
+                                      AdornmentIcon="@Icons.Material.Filled.Search" IconSize="Size.Medium" Variant="Variant.Outlined" Margin="Margin.Dense"></MudTextField>
+                    </div>
+                </ToolBarContent>
+                <HeaderContent>
+                    <MudTh>Number</MudTh>
+                    <MudTh>Date</MudTh>
+                    <MudTh>Supplier</MudTh>
+                    <MudTh Style="text-align: right;">Amount</MudTh>
+                    <MudTh Style="text-align: right;">Actions</MudTh>
+                </HeaderContent>
+                <RowTemplate>
+                    <MudTd DataLabel="Number"><b>@context.PurchaseNumber</b></MudTd>
+                    <MudTd DataLabel="Date">@context.PurchaseDate.ToString("dd/MM/yyyy")</MudTd>
+                    <MudTd DataLabel="Supplier">@context.SupplierName</MudTd>
+                    <MudTd DataLabel="Amount" Style="text-align: right;"><b>@context.NetAmount.ToString("N2")</b></MudTd>
+                    <MudTd DataLabel="Actions" Style="text-align: right;">
+                        <MudIconButton Icon="@Icons.Material.Filled.Visibility" Color="Color.Info" Size="Size.Small" OnClick="@(() => OnView(context))" />
+                        <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" Size="Size.Small" OnClick="@(() => OnDelete(context))" />
+                    </MudTd>
+                </RowTemplate>
+                <PagerContent>
+                    <MudTablePager />
+                </PagerContent>
+            </MudTable>
+        </MudTabPanel>
+    </MudTabs>
+</MudContainer>

@@ -1,0 +1,36 @@
+@page "/login"
+@using InventoryManagement.Shared.Models.DTOs
+@using InventoryManagement.Web.Services
+@using InventoryManagement.Web.Providers
+
+<MudContainer MaxWidth="MaxWidth.Small" Class="mt-16">
+    <MudPaper Elevation="4" Class="pa-8">
+        <MudText Typo="Typo.h4" Align="Align.Center" GutterBottom="true">Login</MudText>
+        <MudForm @ref="form" @bind-IsValid="@success">
+            <MudTextField T="string" Label="Username" Required="true" RequiredError="User name is required!"
+                          @bind-Value="loginRequest.Username" />
+            
+            <MudTextField T="string" Label="Password" Required="true" RequiredError="Password is required!"
+                          InputType="@_passwordInput" 
+                          Adornment="Adornment.End" 
+                          AdornmentIcon="@_passwordInputIcon" 
+                          OnAdornmentClick="TogglePasswordVisibility"
+                          @bind-Value="loginRequest.Password" />
+            
+            <div class="d-flex align-center justify-space-between mt-6">
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@loading" 
+                           OnClick="HandleLogin" Class="ml-auto">
+                    @if (loading)
+                    {
+                        <MudProgressCircular Class="ms-n1" Size="Size.Small" Indeterminate="true"/>
+                        <MudText Class="ms-2">Logging in...</MudText>
+                    }
+                    else
+                    {
+                        <MudText>Login</MudText>
+                    }
+                </MudButton>
+            </div>
+        </MudForm>
+    </MudPaper>
+</MudContainer>

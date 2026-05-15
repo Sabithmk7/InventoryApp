@@ -1,0 +1,43 @@
+@page "/settings"
+@using InventoryManagement.Shared.Models.DTOs
+@using Microsoft.AspNetCore.Authorization
+@attribute [Authorize]
+
+<MudContainer MaxWidth="MaxWidth.False" Class="pa-4">
+    <MudText Typo="Typo.h4" GutterBottom="true">System Settings</MudText>
+
+    <MudGrid>
+        <MudItem xs="12">
+            <MudTabs Elevation="2" Rounded="true" ApplyEffectsToContainer="true" PanelClass="pa-4" Color="Color.Primary" Outlined="true">
+                <MudTabPanel Text="Auto Numbering" Icon="@Icons.Material.Filled.FormatListNumbered">
+                    <MudPaper Class="pa-4" Elevation="0">
+                        <MudText Typo="Typo.h6" Class="mb-4">Document Numbering Configuration</MudText>
+                        
+                        <MudTable Items="_setups" Dense="true" Hover="true" Breakpoint="Breakpoint.Sm" Elevation="0" Outlined="true">
+                            <HeaderContent>
+                                <MudTh>Document Type</MudTh>
+                                <MudTh>Prefix</MudTh>
+                                <MudTh>Separator</MudTh>
+                                <MudTh>Suffix</MudTh>
+                                <MudTh>Padding</MudTh>
+                                <MudTh>Starting / Current No.</MudTh>
+                                <MudTh Style="text-align: right;">Actions</MudTh>
+                            </HeaderContent>
+                            <RowTemplate>
+                                <MudTd DataLabel="Document Type">@context.DocumentType</MudTd>
+                                <MudTd DataLabel="Prefix">@context.Prefix</MudTd>
+                                <MudTd DataLabel="Separator">@context.Separator</MudTd>
+                                <MudTd DataLabel="Suffix">@context.Suffix</MudTd>
+                                <MudTd DataLabel="Padding">@context.Padding</MudTd>
+                                <MudTd DataLabel="Current No.">@context.CurrentNumber</MudTd>
+                                <MudTd DataLabel="Actions" Style="text-align: right;">
+                                    <MudIconButton Icon="@Icons.Material.Filled.Edit" Color="Color.Info" Size="Size.Small" OnClick="@(() => OnEdit(context))" />
+                                </MudTd>
+                            </RowTemplate>
+                        </MudTable>
+                    </MudPaper>
+                </MudTabPanel>
+            </MudTabs>
+        </MudItem>
+    </MudGrid>
+</MudContainer>

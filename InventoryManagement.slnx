@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="InventoryManagement.API/InventoryManagement.API.csproj" />
+  <Project Path="InventoryManagement.Shared/InventoryManagement.Shared.csproj" />
+  <Project Path="InventoryManagement.Web/InventoryManagement.Web.csproj" />
+</Solution>

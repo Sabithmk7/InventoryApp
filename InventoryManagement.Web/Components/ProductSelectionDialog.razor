@@ -1,0 +1,157 @@
+@using InventoryManagement.Shared.Models.DTOs
+@using InventoryManagement.Web.Services.Interfaces
+@using MudBlazor
+@inject IProductApi ProductApi
+
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h6">
+            <MudIcon Icon="@Icons.Material.Filled.Search" Class="mr-3 mb-n1" />
+            Select Product / SKU
+        </MudText>
+    </TitleContent>
+    <DialogContent>
+        <div @onkeydown="HandleKeyDown" style="outline:none;" tabindex="0">
+            <MudGrid Spacing="2" Class="mb-4">
+                <MudItem xs="12" md="6">
+                    <MudTextField T="string" Value="@_searchText" ValueChanged="OnSearchChanged" Placeholder="Search by Name or SKU..." 
+                                  Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" 
+                                  Variant="Variant.Outlined" Margin="Margin.Dense" @ref="_searchField"
+                                  Immediate="true" />
+                </MudItem>
+                <MudItem xs="12" md="6" Class="d-flex align-center gap-4">
+                    <MudSwitch T="bool" Value="@_onlyFavourites" ValueChanged="OnFavouritesToggled" 
+                               Color="Color.Secondary" Label="Favourites Only" />
+                </MudItem>
+            </MudGrid>
+
+            <MudTable Items="_combinations" Hover="true" Dense="true" FixedHeader="true" Height="400px" 
+                      Loading="_loading" RowClassFunc="@((item, idx) => item.Id == _selectedItem?.Id ? "selected-row" : "")"
+                      OnRowClick="@((TableRowClickEventArgs<CombinationDto> args) => OnRowClicked(args.Item))"
+                      @bind-SelectedItem="_selectedItem" tabindex="0" Style="outline:none;">
+            <HeaderContent>
+                <MudTh><MudTableSortLabel SortBy="new Func<CombinationDto, object>(x => x.DisplayName)">Product Name</MudTableSortLabel></MudTh>
+                <MudTh><MudTableSortLabel SortBy="new Func<CombinationDto, object>(x => x.SKU)">SKU</MudTableSortLabel></MudTh>
+                <MudTh Style="text-align: right;"><MudTableSortLabel SortBy="new Func<CombinationDto, object>(x => x.Rate)">Rate</MudTableSortLabel></MudTh>
+                <MudTh Style="text-align: right;"><MudTableSortLabel SortBy="new Func<CombinationDto, object>(x => x.CurrentStock)">Stock</MudTableSortLabel></MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="Product">@context.DisplayName</MudTd>
+                <MudTd DataLabel="SKU"><MudChip T="string" Size="Size.Small" Variant="Variant.Text">@context.SKU</MudChip></MudTd>
+                <MudTd DataLabel="Rate" Style="text-align: right;">@context.Rate.ToString("N2")</MudTd>
+                <MudTd DataLabel="Stock" Style="text-align: right;">
+                    <MudText Color="@(context.CurrentStock > 0 ? Color.Success : Color.Error)" Typo="Typo.body2">
+                        <b>@context.CurrentStock.ToString("N0")</b>
+                    </MudText>
+                </MudTd>
+            </RowTemplate>
+            <NoRecordsContent>
+                <MudText Typo="Typo.body2" Class="pa-4 text-center">No matching products found.</MudText>
+            </NoRecordsContent>
+            </MudTable>
+        </div>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Cancel">Cancel</MudButton>
+    </DialogActions>
+</MudDialog>
+
+<style>
+    .selected-row {
+        background-color: var(--mud-palette-primary-hover) !important;
+    }
+</style>
+
+@code {
+    [CascadingParameter] MudBlazor.IMudDialogInstance MudDialog { get; set; } = default!;
+    [Parameter] public string InitialSearchText { get; set; } = "";
+
+    private List<CombinationDto> _combinations = new();
+    private CombinationDto? _selectedItem;
+    private bool _loading;
+    private bool _onlyFavourites;
+    private string _searchText = "";
+    private MudTextField<string> _searchField = default!;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _searchText = InitialSearchText;
+        await LoadData();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await Task.Delay(200);
+            await _searchField.FocusAsync();
+        }
+    }
+
+    private async Task LoadData()
+    {
+        _loading = true;
+        var response = await ProductApi.SearchProductCombinationsAsync(_searchText, _onlyFavourites);
+        if (response.Success)
+        {
+            _combinations = response.Data;
+            if (_combinations.Any())
+            {
+                _selectedItem = _combinations.First();
+            }
+        }
+        _loading = false;
+    }
+
+    private async Task OnSearchChanged(string text)
+    {
+        _searchText = text;
+        await LoadData();
+    }
+
+    private async Task OnFavouritesToggled(bool value)
+    {
+        _onlyFavourites = value;
+        // In a real app, you'd pass this to the API
+        await LoadData();
+    }
+
+    private void OnRowClicked(CombinationDto item)
+    {
+        _selectedItem = item;
+        Submit();
+    }
+
+    private void HandleKeyDown(KeyboardEventArgs e)
+    {
+        if (!_combinations.Any()) return;
+
+        var currentIndex = _selectedItem == null ? -1 : _combinations.IndexOf(_selectedItem);
+
+        if (e.Key == "ArrowDown")
+        {
+            var nextIndex = Math.Min(currentIndex + 1, _combinations.Count - 1);
+            if (nextIndex >= 0) 
+            {
+                _selectedItem = _combinations[nextIndex];
+                StateHasChanged();
+            }
+        }
+        else if (e.Key == "ArrowUp")
+        {
+            var prevIndex = Math.Max(currentIndex - 1, 0);
+            if (prevIndex < _combinations.Count)
+            {
+                _selectedItem = _combinations[prevIndex];
+                StateHasChanged();
+            }
+        }
+        else if (e.Key == "Enter")
+        {
+            if (_selectedItem != null) Submit();
+        }
+    }
+
+    private void Submit() => MudDialog.Close(DialogResult.Ok(_selectedItem));
+    private void Cancel() => MudDialog.Cancel();
+}

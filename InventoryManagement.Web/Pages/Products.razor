@@ -1,0 +1,227 @@
+@page "/products"
+@using InventoryManagement.Shared.Models.DTOs
+@using Microsoft.AspNetCore.Authorization
+@attribute [Authorize]
+
+<MudContainer MaxWidth="MaxWidth.False" Class="mt-4">
+    <MudGrid>
+        <!-- TOP SECTION: CREATE / EDIT FORM -->
+        <MudItem xs="12">
+            <MudCard Elevation="2" Outlined="true">
+                <MudCardHeader>
+                    <CardHeaderContent>
+                        <MudText Typo="Typo.h5" Color="Color.Primary">@(Id == null ? "Create New Product" : $"Edit Product: {Model.ProductName}")</MudText>
+                    </CardHeaderContent>
+                    <CardHeaderActions>
+                        @if (Id != null)
+                        {
+                            <MudButton OnClick="ResetForm" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.Add" Color="Color.Secondary">New Product</MudButton>
+                        }
+                    </CardHeaderActions>
+                </MudCardHeader>
+                <MudCardContent>
+                    <MudForm @ref="_form" @bind-IsValid="@_formIsValid">
+                        <MudGrid Spacing="2">
+                            <!-- Basic Information Section -->
+                            <MudItem xs="12">
+                                <MudText Typo="Typo.subtitle2" Class="mb-n2 mt-2">BASIC INFORMATION</MudText>
+                            </MudItem>
+                            <MudItem xs="12" md="3">
+                                <MudTextField @bind-Value="Model.ProductCode" Label="Product Code" Required="true" RequiredError="Code is required!" 
+                                              Variant="Variant.Outlined" Margin="Margin.Dense" />
+                            </MudItem>
+                            <MudItem xs="12" md="4">
+                                <MudTextField @bind-Value="Model.ProductName" Label="Product Name" Required="true" RequiredError="Name is required!" 
+                                              Variant="Variant.Outlined" Margin="Margin.Dense" />
+                            </MudItem>
+                            <MudItem xs="12" md="2">
+                                <MudTextField @bind-Value="Model.HSNCode" Label="HSN Code" 
+                                              Variant="Variant.Outlined" Margin="Margin.Dense" />
+                            </MudItem>
+                            <MudItem xs="12" md="1">
+                                <MudTextField Value="@Model.TotalStock.ToString("N2")" Label="Stock" 
+                                              Variant="Variant.Outlined" Margin="Margin.Dense" ReadOnly="true" 
+                                              Style="@($"color: {(Model.TotalStock > 0 ? "var(--mud-palette-success)" : "var(--mud-palette-error)")}; font-weight: bold;")" />
+                            </MudItem>
+                            <MudItem xs="6" md="1" Class="d-flex align-center">
+                                <MudCheckBox @bind-Value="Model.Active" Label="Active" Color="Color.Primary" Dense="true" />
+                            </MudItem>
+                            <MudItem xs="6" md="2" Class="d-flex align-center">
+                                <MudCheckBox @bind-Value="Model.IsFavourite" Label="Favourite" Color="Color.Secondary" Dense="true" />
+                            </MudItem>
+
+                            @if (!Model.Variants.Any() && Model.Combinations.Any())
+                            {
+                                <MudItem xs="12" md="2">
+                                    <MudNumericField @bind-Value="Model.Combinations[0].Rate" Label="Cost Price" 
+                                                     Variant="Variant.Outlined" Margin="Margin.Dense" HideSpinButtons="true" />
+                                </MudItem>
+                                <MudItem xs="12" md="2">
+                                    <MudNumericField @bind-Value="Model.Combinations[0].SellingPrice" Label="Selling Price" 
+                                                     Variant="Variant.Outlined" Margin="Margin.Dense" HideSpinButtons="true" />
+                                </MudItem>
+                            }
+
+                            <MudDivider DividerType="DividerType.Middle" Class="my-4" />
+
+                            <!-- Variants Section -->
+                            <MudItem xs="12">
+                                <div class="d-flex align-center mb-2">
+                                    <MudText Typo="Typo.subtitle2">VARIANTS & OPTIONS</MudText>
+                                    <MudSpacer />
+                                    <MudIconButton Icon="@Icons.Material.Filled.Add" Variant="Variant.Filled" Color="Color.Primary" 
+                                                   Size="Size.Small" OnClick="AddVariant" Class="rounded-lg" />
+                                    <MudText Typo="Typo.caption" Class="ml-2">Add Variant</MudText>
+                                </div>
+                                
+                                @if (!Model.Variants.Any())
+                                {
+                                    <!-- Prices are now in the basic info section -->
+                                }
+                                else
+                                {
+                                    <MudGrid Spacing="1">
+                                        @foreach (var variant in Model.Variants)
+                                        {
+                                            <MudItem xs="12">
+                                                <MudPaper Class="pa-3 mb-2" Outlined="true" Elevation="0">
+                                                    <MudGrid Spacing="1" Class="align-center">
+                                                        <MudItem xs="12" md="3">
+                                                            <MudTextField @bind-Value="variant.Name" Label="Variant Name (e.g. Color)" 
+                                                                          Required="true" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                                                        </MudItem>
+                                                        <MudItem xs="12" md="8">
+                                                            <div class="d-flex align-center flex-wrap">
+                                                                <MudChipSet T="string" AllClosable="true" OnClose="((chip) => RemoveOption(variant, chip.Text!))">
+                                                                    @foreach (var option in variant.Options)
+                                                                    {
+                                                                        <MudChip T="string" Text="@option.Value" Color="Color.Info" Variant="Variant.Text" Size="Size.Small" />
+                                                                    }
+                                                                </MudChipSet>
+                                                                <MudTextField T="string" @bind-Value="_newOptionValue" Label="Add Option" 
+                                                                              OnKeyDown="@((e) => HandleOptionEnter(variant, e))" Immediate="true" 
+                                                                              Variant="Variant.Outlined" Margin="Margin.Dense" Class="ml-2" Style="width: 150px;" />
+                                                                <MudIconButton Icon="@Icons.Material.Filled.Add" OnClick="@(() => AddOption(variant))" Size="Size.Small" Color="Color.Success" />
+                                                            </div>
+                                                        </MudItem>
+                                                        <MudItem xs="12" md="1" Class="d-flex justify-end">
+                                                            <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" OnClick="@(() => RemoveVariant(variant))" Size="Size.Small" />
+                                                        </MudItem>
+                                                    </MudGrid>
+                                                </MudPaper>
+                                            </MudItem>
+                                        }
+                                    </MudGrid>
+                                }
+                            </MudItem>
+
+                            <!-- Combinations Section (Only shown if variants exist) -->
+                            @if (Model.Variants.Any(v => v.Options.Any()))
+                            {
+                                <MudItem xs="12">
+                                    <div class="d-flex align-center mt-4 mb-2">
+                                        <MudText Typo="Typo.subtitle2">PRODUCT COMBINATIONS</MudText>
+                                        <MudSpacer />
+                                        <MudButton Variant="Variant.Outlined" Color="Color.Secondary" Size="Size.Small" OnClick="GenerateCombinations" StartIcon="@Icons.Material.Filled.Autorenew">Regenerate SKUs</MudButton>
+                                    </div>
+                                    <MudTable Items="@Model.Combinations" Dense="true" Hover="true" Bordered="true" Elevation="0">
+                                        <HeaderContent>
+                                            <MudTh>Combination</MudTh>
+                                            <MudTh>SKU</MudTh>
+                                            <MudTh>Purchase Rate</MudTh>
+                                            <MudTh>Selling Price</MudTh>
+                                            <MudTh Style="width: 50px;"></MudTh>
+                                        </HeaderContent>
+                                        <RowTemplate>
+                                            <MudTd DataLabel="Combination">@context.DisplayName</MudTd>
+                                            <MudTd DataLabel="SKU">
+                                                <MudTextField @bind-Value="context.SKU" Margin="Margin.Dense" Variant="Variant.Outlined" />
+                                            </MudTd>
+                                            <MudTd DataLabel="Rate">
+                                                <MudNumericField @bind-Value="context.Rate" Margin="Margin.Dense" Variant="Variant.Outlined" HideSpinButtons="true" />
+                                            </MudTd>
+                                            <MudTd DataLabel="Price">
+                                                <MudNumericField @bind-Value="context.SellingPrice" Margin="Margin.Dense" Variant="Variant.Outlined" HideSpinButtons="true" />
+                                            </MudTd>
+                                            <MudTd>
+                                                <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" Size="Size.Small" OnClick="@(() => RemoveCombination(context))" />
+                                            </MudTd>
+                                        </RowTemplate>
+                                    </MudTable>
+                                </MudItem>
+                            }
+                        </MudGrid>
+                    </MudForm>
+                </MudCardContent>
+                <MudCardActions>
+                    <MudSpacer />
+                    <MudButton Variant="Variant.Outlined" OnClick="ResetForm" Class="mr-2">Clear</MudButton>
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveProduct" Disabled="@_isSaving" StartIcon="@Icons.Material.Filled.Save">
+                        @if (_isSaving)
+                        {
+                            <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+                        }
+                        @(Id == null ? "Create Product" : "Update Product")
+                    </MudButton>
+                </MudCardActions>
+            </MudCard>
+        </MudItem>
+
+        <!-- BOTTOM SECTION: PRODUCT LISTING -->
+        <MudItem xs="12">
+            <MudTable T="ProductListDto" ServerData="@(new Func<TableState, CancellationToken, Task<TableData<ProductListDto>>>(ServerReload))"
+                      Dense="true" Hover="true" @ref="_table" Elevation="2" Outlined="true">
+                <ToolBarContent>
+                    <MudText Typo="Typo.h6">Saved Products</MudText>
+                    <MudSpacer />
+                    <div style="width: 300px;">
+                        <MudTextField T="string" Value="@_searchString" ValueChanged="@(s => OnSearch(s))" Immediate="true"
+                                      Placeholder="Search products..." Adornment="Adornment.Start"
+                                      AdornmentIcon="@Icons.Material.Filled.Search" IconSize="Size.Medium" Variant="Variant.Outlined" Margin="Margin.Dense"></MudTextField>
+                    </div>
+                </ToolBarContent>
+                <HeaderContent>
+                    <MudTh>Code</MudTh>
+                    <MudTh>Name</MudTh>
+                    <MudTh>HSN</MudTh>
+                    <MudTh>Stock</MudTh>
+                    <MudTh>Status</MudTh>
+                    <MudTh>Actions</MudTh>
+                </HeaderContent>
+                <RowTemplate>
+                    <MudTd DataLabel="Code"><MudText Typo="Typo.body2" Class="mud-text-secondary">@context.ProductCode</MudText></MudTd>
+                    <MudTd DataLabel="Name"><MudText Typo="Typo.body2"><b>@context.ProductName</b></MudText></MudTd>
+                    <MudTd DataLabel="HSN">@context.HSNCode</MudTd>
+                    <MudTd DataLabel="Stock">
+                        <MudText Color="@(context.TotalStock > 0 ? Color.Success : Color.Error)">@context.TotalStock</MudText>
+                    </MudTd>
+                    <MudTd DataLabel="Status">
+                        <MudChip T="string" Color="@(context.Active ? Color.Success : Color.Error)" Size="Size.Small" Variant="Variant.Text">
+                            @(context.Active ? "Active" : "Inactive")
+                        </MudChip>
+                    </MudTd>
+                    <MudTd DataLabel="Actions">
+                        <div class="d-flex align-center gap-2">
+                            <MudIconButton Icon="@(context.IsFavourite ? Icons.Material.Filled.Favorite : Icons.Material.Filled.FavoriteBorder)" 
+                                           Color="Color.Secondary" OnClick="@(() => ToggleFavourite(context))" Size="Size.Small" 
+                                           Style="background: rgba(244, 67, 54, 0.05);" />
+                            <MudIconButton Icon="@Icons.Material.Filled.Edit" Color="Color.Info" OnClick="@(() => OnEdit(context))" 
+                                           Size="Size.Small" Style="background: rgba(33, 150, 243, 0.05);" />
+                            <MudSwitch T="bool" Value="@context.Active" ValueChanged="@((b) => ToggleActive(context))" 
+                                       Color="Color.Primary" Size="Size.Small" UncheckedColor="Color.Default" />
+                        </div>
+                    </MudTd>
+                </RowTemplate>
+                <NoRecordsContent>
+                    <MudText>No products found</MudText>
+                </NoRecordsContent>
+                <LoadingContent>
+                    <MudText>Loading...</MudText>
+                </LoadingContent>
+                <PagerContent>
+                    <MudTablePager />
+                </PagerContent>
+            </MudTable>
+        </MudItem>
+    </MudGrid>
+</MudContainer>
